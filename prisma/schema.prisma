@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum AnalysisDecision {
+  apply_now
+  consider
+  skip
+}
+
+enum OfferStatus {
+  new
+  saved
+  reviewing
+  applied
+  skipped
+}
+
+enum BudgetType {
+  fixed
+  hourly
+}
+
+enum ImportStatus {
+  pending
+  running
+  success
+  failed
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile       FreelancerProfile?
+  offers        Offer[]
+  importRuns    ImportRun[]
+  savedSearches SavedSearch[]
+}
+
+model FreelancerProfile {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title               String
+  bio                 String
+  mainSkills          Json
+  secondarySkills     Json
+  hourlyRate          Float
+  preferredBudgetMin  Float?
+  preferredBudgetMax  Float?
+  preferredJobTypes   Json
+  preferredCategories Json
+  preferredIndustries Json
+  targetKeywords      Json
+  avoidKeywords       Json
+  includeCountries    Json
+  excludeCountries    Json
+  minClientSpend      Float?
+  minClientRating     Float?
+  portfolioHighlights Json
+  idealJobDescription String?
+  generatedFromCv     Boolean   @default(false)
+  lastCvImportAt      DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  portfolioItems PortfolioItem[]
+}
+
+model PortfolioItem {
+  id          String            @id @default(cuid())
+  profileId   String
+  profile     FreelancerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  url         String?
+  skills      Json
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model Offer {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalId      String
+  source          String      @default("apify")
+  title           String
+  description     String
+  url             String?
+  budgetType      BudgetType
+  budgetMin       Float?
+  budgetMax       Float?
+  hourlyMin       Float?
+  hourlyMax       Float?
+  skills          Json
+  category        String?
+  experienceLevel String?
+  clientCountry   String?
+  clientSpend     Float?
+  clientRating    Float?
+  paymentVerified Boolean     @default(false)
+  proposalsCount  Int?
+  postedAt        DateTime
+  rawJson         Json?
+  status          OfferStatus @default(new)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  analysis OfferAnalysis?
+
+  @@unique([userId, externalId])
+  @@index([userId])
+  @@index([postedAt])
+  @@index([status])
+}
+
+model OfferAnalysis {
+  id                 String           @id @default(cuid())
+  offerId            String           @unique
+  offer              Offer            @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  decision           AnalysisDecision
+  overallScore       Float
+  skillMatchScore    Float
+  budgetFitScore     Float
+  nicheFitScore      Float
+  clientQualityScore Float
+  strengths          Json
+  redFlags           Json
+  missingEvidence    Json
+  proposalAngle      String
+  shortReason        String
+  confidence         Float
+  ruleBasedScore     Float
+  aiScore            Float
+  combinedScore      Float
+  isRelevant         Boolean          @default(true)
+  analyzedAt         DateTime         @default(now())
+
+  @@index([combinedScore])
+  @@index([isRelevant])
+  @@index([decision])
+}
+
+model ImportRun {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keywords       String
+  maxOffers      Int          @default(50)
+  status         ImportStatus
+  offersImported Int          @default(0)
+  offersSkipped  Int          @default(0)
+  offersAnalyzed Int          @default(0)
+  offersRelevant Int          @default(0)
+  error          String?
+  startedAt      DateTime     @default(now())
+  completedAt    DateTime?
+
+  @@index([userId])
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  filters   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
